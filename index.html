@@ -138,6 +138,51 @@
     .screen-flash.active {
       animation: screenFlash .45s ease;
     }
+    .boss-alert {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 998;
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(220, 38, 38, 0.00) 0 24px,
+          rgba(220, 38, 38, 0.18) 24px 48px
+        );
+    }
+    .boss-alert.active {
+      animation: bossAlertFlash .8s ease 2;
+    }
+    .boss-intro {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 1000;
+      background: radial-gradient(circle, rgba(127,29,29,.32), rgba(2,6,23,.92));
+      color: #fee2e2;
+      text-align: center;
+    }
+    .boss-intro.active {
+      animation: bossIntroShow 1.9s ease;
+    }
+    .boss-intro .big {
+      font-size: clamp(2.2rem, 7vw, 5rem);
+      font-weight: 900;
+      letter-spacing: .14em;
+      text-shadow: 0 0 18px rgba(239,68,68,.9), 0 0 40px rgba(248,113,113,.45);
+    }
+    .boss-intro .sub {
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      color: #fecaca;
+      text-shadow: 0 0 10px rgba(239,68,68,.5);
+    }
     .robot.critical {
       animation: criticalShake .5s ease;
     }
@@ -182,6 +227,19 @@
       0% { opacity: 0; }
       25% { opacity: 1; }
       100% { opacity: 0; }
+    }
+    @keyframes bossAlertFlash {
+      0% { opacity: 0; }
+      20% { opacity: 1; }
+      40% { opacity: .15; }
+      60% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes bossIntroShow {
+      0% { opacity: 0; transform: scale(1.18); }
+      18% { opacity: 1; transform: scale(1); }
+      72% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(.96); }
     }
     @keyframes criticalShake {
       0%,100% { transform: translateX(0); }
@@ -390,6 +448,11 @@
     </div>
   </div>
 
+  <div class="boss-intro" id="bossIntro">
+    <div class="big">BOSS WARNING</div>
+    <div class="sub">第二關 · 重鎚魔王登場</div>
+  </div>
+  <div class="boss-alert" id="bossAlert"></div>
   <div class="screen-flash" id="screenFlash"></div>
 
   <script>
@@ -439,6 +502,8 @@
     const enemyPanel = document.querySelector('.panel.robot.enemy');
     const playerEffects = document.getElementById('playerEffects');
     const enemyEffects = document.getElementById('enemyEffects');
+    const bossIntro = document.getElementById('bossIntro');
+    const bossAlert = document.getElementById('bossAlert');
     const screenFlash = document.getElementById('screenFlash');
     const weaponNow = document.getElementById('weaponNow');
     const weaponButtons = [...document.querySelectorAll('.weapon-btn')];
@@ -527,6 +592,21 @@
       void screenFlash.offsetWidth;
       screenFlash.classList.add('active');
       setTimeout(() => screenFlash.classList.remove('active'), 460);
+    }
+
+    function triggerBossAlert() {
+      bossAlert.classList.remove('active');
+      void bossAlert.offsetWidth;
+      bossAlert.classList.add('active');
+      setTimeout(() => bossAlert.classList.remove('active'), 1700);
+    }
+
+    function triggerBossIntro() {
+      bossIntro.classList.remove('active');
+      void bossIntro.offsetWidth;
+      bossIntro.classList.add('active');
+      triggerBossAlert();
+      setTimeout(() => bossIntro.classList.remove('active'), 1900);
     }
 
     function weaponEffect(layer, weapon) {
@@ -638,33 +718,42 @@
 
     function resetGame(keepProgress = false) {
       clearInterval(timerId);
+      const nextLevel = keepProgress ? ((game.level || 1) + 1) : 1;
+      const isBossLevel = nextLevel === 2;
       game = {
         playerHp: keepProgress ? (game.playerHp || 8) : 8,
-        enemyHp: keepProgress ? 10 : 8,
+        enemyHp: isBossLevel ? 12 : (keepProgress ? 10 : 8),
         total: 10,
         current: 0,
         correct: 0,
         selected: false,
         questions: shuffle(allQuestions).slice(0, 10),
-        timeLeft: keepProgress ? 45 : 60,
+        timeLeft: isBossLevel ? 20 : (keepProgress ? 45 : 60),
         started: false,
         finished: false,
         weapon: game.weapon || 'sword',
-        enemyWeapon: keepProgress ? ['laser','sword','hammer'][Math.floor(Math.random()*3)] : ['laser','sword','hammer'][Math.floor(Math.random()*3)],
-        level: keepProgress ? ((game.level || 1) + 1) : 1,
+        enemyWeapon: isBossLevel ? 'hammer' : ['laser','sword','hammer'][Math.floor(Math.random()*3)],
+        level: nextLevel,
+        isBossLevel,
       };
       render();
       questionType.textContent = keepProgress ? `第 ${game.level} 關準備開始` : '按開始遊戲';
-      questionText.textContent = '出題範圍：四捨五入法、四則運算、認識四邊形、同分母分數加減、認識立方公分。';
+      questionText.textContent = game.isBossLevel
+        ? 'Boss 關登場！敵人變強了，答題時間縮短成 20 秒，準備迎戰重鎚 Boss。'
+        : '出題範圍：四捨五入法、四則運算、認識四邊形、同分母分數加減、認識立方公分。';
       optionsEl.innerHTML = '';
-      messageBox.textContent = '規則：每題限時 60 秒。時間到，對手就攻擊你一次。答對題目可以攻擊對手。';
+      messageBox.textContent = game.isBossLevel
+        ? 'Boss 關規則：每題限時 20 秒。時間到，Boss 就會用重鎚攻擊你。'
+        : '規則：每題限時 60 秒。時間到，對手就攻擊你一次。答對題目可以攻擊對手。';
       nextBtn.disabled = true;
       startBtn.disabled = false;
       playerStatus.textContent = '準備出擊';
       enemyStatus.textContent = '等待迎戰';
       playerRobot.textContent = '🤖';
-      enemyRobot.textContent = getWeaponConfig(game.enemyWeapon).enemyIcon;
-      enemyWeaponNow.textContent = `敵方武器：${getWeaponConfig(game.enemyWeapon).name}`;
+      enemyRobot.textContent = game.isBossLevel ? '👹🦾' : getWeaponConfig(game.enemyWeapon).enemyIcon;
+      enemyWeaponNow.textContent = game.isBossLevel
+        ? `敵方武器：${getWeaponConfig(game.enemyWeapon).name}（Boss）`
+        : `敵方武器：${getWeaponConfig(game.enemyWeapon).name}`;
       selectWeapon(game.weapon);
       playerFx.textContent = '';
       enemyFx.textContent = '';
@@ -756,8 +845,10 @@
       if (game.selected || game.finished) return;
       game.selected = true;
       playSfx('timeout');
-      game.playerHp = Math.max(0, game.playerHp - 1);
+      const damage = game.isBossLevel ? 2 : 1;
+      game.playerHp = Math.max(0, game.playerHp - damage);
       const enemyWeapon = getWeaponConfig(game.enemyWeapon);
+      if (game.isBossLevel) triggerBossAlert();
       flashAttack(enemyPanel, playerPanel, enemyWeapon.attack, enemyWeapon.hit);
       disableOptions();
       const q = game.questions[game.current - 1];
@@ -765,10 +856,14 @@
         if (b.textContent === q.answer) b.classList.add('correct');
       });
       playerStatus.textContent = '超時被攻擊';
-      enemyStatus.textContent = `對手用${enemyWeapon.name}反擊成功`;
+      enemyStatus.textContent = game.isBossLevel
+        ? `Boss 用${enemyWeapon.name}造成 ${damage} 點傷害！`
+        : `對手用${enemyWeapon.name}反擊成功`;
       playerRobot.textContent = '💥🤖';
       enemyRobot.textContent = enemyWeapon.enemyIcon;
-      messageBox.textContent = `時間到！對手機器人攻擊你，你失去 1 點生命。正確答案是「${q.answer}」。`;
+      messageBox.textContent = game.isBossLevel
+        ? `時間到！Boss 用重鎚猛擊你，你失去 ${damage} 點生命。正確答案是「${q.answer}」。`
+        : `時間到！對手機器人攻擊你，你失去 ${damage} 點生命。正確答案是「${q.answer}」。`;
       render();
       checkAfterQuestion();
     }
@@ -795,7 +890,10 @@
           startBtn.disabled = true;
           nextBtn.textContent = '下一題';
           playerStatus.textContent = `進入第 ${game.level} 關`;
-          enemyStatus.textContent = `敵人換上${getWeaponConfig(game.enemyWeapon).name}`;
+          enemyStatus.textContent = game.isBossLevel
+            ? 'Boss 現身：重鎚魔王來了'
+            : `敵人換上${getWeaponConfig(game.enemyWeapon).name}`;
+          if (game.isBossLevel) triggerBossIntro();
           loadQuestion();
         }
         return;
@@ -812,7 +910,7 @@
       game.current = 1;
       startBtn.disabled = true;
       playerStatus.textContent = '開始作戰';
-      enemyStatus.textContent = '敵人接近中';
+      enemyStatus.textContent = game.isBossLevel ? 'Boss 逼近中' : '敵人接近中';
       loadQuestion();
     }
 
