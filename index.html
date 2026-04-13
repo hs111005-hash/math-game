@@ -840,9 +840,11 @@
         flashAttack(playerPanel, enemyPanel, '🗡️ 必殺一擊！', '☠️ 核心被刺穿！');
         questionType.textContent = '完美過關';
         questionText.textContent = '10 題全對！你發動終極必殺！';
-        messageBox.textContent = '你的機器人拔出大刀，狠狠刺中對手機器人！對手的核心熄滅，你完美過關！';
+        messageBox.textContent = `你的機器人拔出大刀，狠狠刺中對手機器人！對手的核心熄滅，你完美過關！可以前往第 ${game.level + 1} 關。`;
         playerRobot.textContent = '🗡️🤖';
         enemyRobot.textContent = '💀🦾';
+        nextBtn.disabled = false;
+        nextBtn.textContent = '前往下一關';
       } else if (passed) {
         playSfx('win');
         questionType.textContent = '成功過關';
